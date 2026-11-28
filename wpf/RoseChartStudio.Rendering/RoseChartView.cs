@@ -34,9 +34,10 @@ public sealed class RoseChartView : FrameworkElement
     private string? _hoverLabel;
     private string? _highlightLabel;
     private string? _dragLabel;
-    private Point _dragStartPoint;
+    private enum DragPart { Text, Bend, Tail }
+    private DragPart _dragPart;
     private PointD _dragStartData;
-    private double _dragStartY;
+    private PointD _dragStartBend;
     private double _dragStartLineEndX;
     private bool _dragging;
 
@@ -70,6 +71,12 @@ public sealed class RoseChartView : FrameworkElement
     }
 
     protected override Size ArrangeOverride(Size finalSize) => finalSize;
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        base.OnRender(dc);
+        dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
+    }
 
     public void SetScene(ChartScene scene)
     {
@@ -160,10 +167,14 @@ public sealed class RoseChartView : FrameworkElement
         RedrawLabel(labelName);
     }
 
-    public LabelShape? HitTestLabel(Point position, double padding = 8.0)    {
+    public LabelShape? HitTestLabel(Point position, double padding = 8.0) =>
+        HitTarget(position, padding).Label;
+
+    private (LabelShape? Label, DragPart Part) HitTarget(Point position, double padding)
+    {
         if (_scene is null || _mapper is null)
         {
-            return null;
+            return (null, DragPart.Text);
         }
         LabelShape? best = null;
         var bestDistance = double.MaxValue;
@@ -189,7 +200,42 @@ public sealed class RoseChartView : FrameworkElement
                 best = label;
             }
         }
-        return best;
+        if (best is not null)
+            return (best, DragPart.Text);
+
+        bestDistance = padding;
+        var part = DragPart.Bend;
+        foreach (var label in _scene.Labels)
+        {
+            var points = label.LeaderPoints;
+            var start = _mapper.ToVirtual(points[0]);
+            for (var index = 1; index < points.Count; index++)
+            {
+                var end = _mapper.ToVirtual(points[index]);
+                var segment = end - start;
+                var fraction = segment.LengthSquared == 0 ? 0
+                    : Math.Clamp(Vector.Multiply(position - start, segment) / segment.LengthSquared, 0, 1);
+                var distance = (position - (start + fraction * segment)).Length;
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = label;
+                    part = index == points.Count - 1 && (position - _mapper.ToVirtual(label.Bend)).Length > padding
+                        ? DragPart.Tail : DragPart.Bend;
+                }
+                start = end;
+            }
+        }
+        return (best, part);
+    }
+
+    private double PointerTolerance()
+    {
+        if (PresentationSource.FromVisual(this)?.RootVisual is not Visual root || ReferenceEquals(this, root))
+            return 8;
+        var transform = TransformToAncestor(root);
+        var scale = (transform.Transform(new Point(1, 0)) - transform.Transform(new Point(0, 0))).Length;
+        return 6 / Math.Max(0.1, scale);
     }
 
     /// <summary>True when a virtual-canvas point falls on the rendered chart title.</summary>
@@ -224,7 +270,7 @@ public sealed class RoseChartView : FrameworkElement
             e.Handled = true;
             return;
         }
-        var hit = HitTestLabel(point);
+        var (hit, part) = HitTarget(point, PointerTolerance());
         if (hit is null)
         {
             return;
@@ -239,9 +285,9 @@ public sealed class RoseChartView : FrameworkElement
         }
         _dragging = true;
         _dragLabel = hit.Label;
-        _dragStartPoint = point;
+        _dragPart = part;
+        _dragStartBend = hit.Bend;
         _dragStartData = _mapper!.ToData(point);
-        _dragStartY = hit.Y;
         _dragStartLineEndX = hit.LineEndX;
         CaptureMouse();
         Cursor = Cursors.SizeAll;
@@ -260,16 +306,21 @@ public sealed class RoseChartView : FrameworkElement
         if (_dragging && _dragLabel is not null)
         {
             var data = _mapper.ToData(point);
-            var newY = _dragStartY + (data.Y - _dragStartData.Y);
-            var newLineEndX = _dragStartLineEndX + (data.X - _dragStartData.X);
-            ChartSceneBuilder.MoveLabel(_scene, _dragLabel, newY, newLineEndX);
+            var dx = data.X - _dragStartData.X;
+            var dy = data.Y - _dragStartData.Y;
+            var shape = _scene.FindLabel(_dragLabel);
+            if (shape is null)
+                return;
+            var endX = _dragPart == DragPart.Bend ? _dragStartLineEndX : _dragStartLineEndX + dx;
+            var bendX = _dragPart == DragPart.Text ? _dragStartBend.X : _dragStartBend.X + dx;
+            ChartSceneBuilder.SetLabelPosition(shape, _dragStartBend.Y + dy, endX, bendX);
             RedrawLabel(_dragLabel);
             LabelMoved?.Invoke(this, new LabelMovedEventArgs(_dragLabel));
             e.Handled = true;
             return;
         }
 
-        var hover = HitTestLabel(point);
+        var hover = HitTestLabel(point, PointerTolerance());
         var nextHover = hover?.Label;
         if (!string.Equals(nextHover, _hoverLabel, StringComparison.Ordinal))
         {
@@ -343,7 +394,7 @@ public sealed class RoseChartView : FrameworkElement
     protected override void OnMouseRightButtonDown(MouseButtonEventArgs e)
     {
         base.OnMouseRightButtonDown(e);
-        var hit = HitTestLabel(e.GetPosition(this));
+        var hit = HitTestLabel(e.GetPosition(this), PointerTolerance());
         if (hit is not null)
         {
             ChartSceneBuilder.ResetLabel(_scene!, hit.Label);

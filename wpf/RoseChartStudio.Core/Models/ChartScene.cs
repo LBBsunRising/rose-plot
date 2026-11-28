@@ -17,7 +17,7 @@ public sealed class SectorShape
     public required IReadOnlyList<PointD> Points { get; init; }
 }
 
-/// <summary>A draggable data label and its three-segment leader line.</summary>
+/// <summary>A draggable label with one bend and a horizontal final segment.</summary>
 public sealed class LabelShape
 {
     public required string Label { get; init; }
@@ -30,6 +30,7 @@ public sealed class LabelShape
     public double AnchorY { get; init; }
     public double AutoY { get; init; }
     public double AutoLineEndX { get; init; }
+    public double AutoElbowX { get; init; }
     public double Y { get; set; }
     public double LineEndX { get; set; }
     public double ElbowX { get; set; }
@@ -40,14 +41,16 @@ public sealed class LabelShape
     public string Text => string.Join("\n", Lines);
     public double TextX => LineEndX + Side * TextGap;
 
+    public PointD Bend => new(ElbowX, Y);
+
     public IReadOnlyList<PointD> LeaderPoints => new[]
     {
         new PointD(AnchorX, AnchorY),
-        new PointD(ElbowX, Y),
+        Bend,
         new PointD(LineEndX, Y),
     };
 
-    public LayoutOffset Offset => new(LineEndX - AutoLineEndX, Y - AutoY);
+    public LayoutOffset Offset => new(LineEndX - AutoLineEndX, Y - AutoY, ElbowX - AutoElbowX);
 }
 
 /// <summary>Everything needed to paint one rose chart, in data coordinates.</summary>
@@ -59,6 +62,7 @@ public sealed class ChartScene
     public int Total { get; init; }
     public int Maximum { get; init; }
     public string? CenterText { get; init; }
+    public double LabelFontSize { get; init; }
     public string Background => Style.Background;
 
     /// <summary>Matplotlib v2 axis extent (data coordinates).</summary>

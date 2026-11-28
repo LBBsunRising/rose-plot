@@ -27,7 +27,9 @@ public static class ChartExportService
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
         {
-            dc.PushTransform(new ScaleTransform(width / scene.VirtualWidth, height / scene.VirtualHeight));
+            // RenderTargetBitmap converts device-independent units to pixels using dpi / 96.
+            var dipPerPixel = 96.0 / options.Dpi;
+            dc.PushTransform(new ScaleTransform(width * dipPerPixel / scene.VirtualWidth, height * dipPerPixel / scene.VirtualHeight));
             if (!options.Transparent)
             {
                 dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, scene.VirtualWidth, scene.VirtualHeight));
@@ -55,6 +57,44 @@ public static class ChartExportService
         using var stream = File.Create(path);
         encoder.Save(stream);
         return path;
+    }
+
+    /// <summary>Publish a complete file under the first unused name, including concurrent exports.</summary>
+    public static string ExportUnique(ChartScene scene, ExportOptions options, string requestedPath)
+    {
+        var directory = Path.GetDirectoryName(Path.GetFullPath(requestedPath))!;
+        Directory.CreateDirectory(directory);
+        var temporary = Path.Combine(directory, $".{Guid.NewGuid():N}.tmp");
+        var extension = Path.GetExtension(requestedPath);
+        var stem = Path.GetFileNameWithoutExtension(requestedPath);
+        try
+        {
+            switch (extension.ToLowerInvariant())
+            {
+                case ".png": ExportPng(scene, options, temporary); break;
+                case ".svg": ExportSvg(scene, options, temporary); break;
+                case ".pdf": ExportPdf(scene, options, temporary); break;
+                default: throw new ArgumentException($"不支持的导出格式：{extension}");
+            }
+            for (var index = 1; ; index++)
+            {
+                var filename = index == 1 ? stem + extension : $"{stem} ({index}){extension}";
+                var target = Path.Combine(directory, filename);
+                try
+                {
+                    File.Move(temporary, target, overwrite: false);
+                    return target;
+                }
+                catch (IOException) when (File.Exists(target) || Directory.Exists(target))
+                {
+                    // Another export or an existing file already owns this name.
+                }
+            }
+        }
+        finally
+        {
+            File.Delete(temporary);
+        }
     }
 
     public static string ExportSvg(ChartScene scene, ExportOptions options, string path)
@@ -108,7 +148,7 @@ public static class ChartExportService
             builder.AppendLine($"<text x=\"{F(center.X)}\" y=\"{F(center.Y + fontSize * 0.38)}\" text-anchor=\"middle\" font-family=\"Microsoft YaHei, Microsoft YaHei UI, sans-serif\" font-size=\"{F(fontSize)}\" font-weight=\"bold\" fill=\"{Escape(style.CenterColor)}\">{Escape(scene.CenterText)}</text>");
         }
 
-        var labelFont = style.LabelFontSize * SceneMapper.VirtualPerPoint;
+        var labelFont = scene.LabelFontSize * SceneMapper.VirtualPerPoint;
         var lineStep = labelFont * 1.104;
         foreach (var label in scene.Labels)
         {
@@ -201,7 +241,7 @@ public static class ChartExportService
         }
 
         var lineWidth = (float)(style.LabelLineWidth * SceneMapper.VirtualPerPoint);
-        var labelPoints = (float)(style.LabelFontSize * SceneMapper.VirtualPerPoint);
+        var labelPoints = (float)(scene.LabelFontSize * SceneMapper.VirtualPerPoint);
         foreach (var label in scene.Labels)
         {
             var points = label.LeaderPoints.Select(mapper.ToVirtual).ToList();
@@ -235,7 +275,7 @@ public static class ChartExportService
             for (var index = 0; index < label.Lines.Count; index++)
             {
                 var y = bounds.TextTop + index * lineStep;
-                DrawOutlinedText(canvas, style, label.Lines[index], style.LabelFontSize, label.Color, x, y, true, textAlign);
+                DrawOutlinedText(canvas, style, label.Lines[index], scene.LabelFontSize, label.Color, x, y, true, textAlign);
             }
         }
         document.EndPage();

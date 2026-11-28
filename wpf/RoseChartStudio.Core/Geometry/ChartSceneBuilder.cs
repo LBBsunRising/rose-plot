@@ -1,5 +1,4 @@
 using RoseChartStudio.Core.Formatting;
-using RoseChartStudio.Core.Geometry;
 using RoseChartStudio.Core.Models;
 
 namespace RoseChartStudio.Core.Geometry;
@@ -113,7 +112,7 @@ public static class ChartSceneBuilder
             startAngle = endAngle;
         }
 
-        SpreadLabels(pending, MinimumGap(style));
+        var labelFontSize = SpreadLabels(pending, style);
 
         var labels = new List<LabelShape>(pending.Count);
         foreach (var item in pending)
@@ -122,6 +121,7 @@ public static class ChartSceneBuilder
             var elbowX = item.AnchorX + item.DirectionX * extension;
             var lineEndX = elbowX + item.Side * 0.35 * style.LabelWireScale;
             lineEndX = item.Side > 0 ? Math.Min(1.42, lineEndX) : Math.Max(-1.42, lineEndX);
+            elbowX = item.Side > 0 ? Math.Min(elbowX, lineEndX - 0.04) : Math.Max(elbowX, lineEndX + 0.04);
             var fill = spec.FillColors.TryGetValue(item.Label, out var fillColor)
                 ? fillColor
                 : "#CCCCCC";
@@ -142,6 +142,7 @@ public static class ChartSceneBuilder
                 AnchorY = item.AnchorY,
                 AutoY = item.LabelY,
                 AutoLineEndX = lineEndX,
+                AutoElbowX = elbowX,
                 Y = item.LabelY,
                 LineEndX = lineEndX,
                 ElbowX = elbowX,
@@ -160,75 +161,44 @@ public static class ChartSceneBuilder
             Total = total,
             Maximum = maximum,
             CenterText = ChartText.CenterText(style, total, pairs.Count, maximum),
+            LabelFontSize = labelFontSize,
         };
         ApplyOffsets(scene, spec.LayoutOffsets);
         return scene;
     }
 
-    private static double MinimumGap(ChartStyle style)
+    private static double SpreadLabels(List<PendingLabel> pending, ChartStyle style)
     {
-        var lines = 1 + (style.ShowPercent ? 1 : 0);
-        var dataPerPoint = 2.40 / (style.FigureHeight * 0.82 * 72.0);
-        var gap = (lines * 1.28 - 0.18) * style.LabelFontSize * dataPerPoint;
-        return Math.Max(0.10, Math.Min(0.42, gap));
-    }
-
-    private static void SpreadLabels(List<PendingLabel> pending, double minGap)
-    {
-        foreach (var side in new[] { -1, 1 })
+        const double lower = -1.06;
+        const double upper = 1.02;
+        var columns = pending.GroupBy(item => item.Side).ToList();
+        var maxCount = columns.Max(column => column.Count());
+        var scale = Math.Min(style.FigureWidth * 0.96 / ChartScene.DataBounds.Width,
+                             style.FigureHeight * 0.82 / ChartScene.DataBounds.Height);
+        // Allow a full font line (including ascenders/descenders), spacing and an optional percent line.
+        var lineHeights = style.ShowPercent && (style.ShowName || style.ShowValue) ? 2.8 : 1.65;
+        var dataPerFontPoint = lineHeights / (Math.Max(0.001, scale) * 72);
+        var availableGap = (upper - lower) / Math.Max(1, maxCount - 1);
+        var fontSize = Math.Min(style.LabelFontSize, availableGap / dataPerFontPoint);
+        var gap = Math.Min(availableGap, Math.Max(0.10, fontSize * dataPerFontPoint));
+        foreach (var column in columns)
         {
-            var items = pending.Where(item => item.Side == side).ToList();
-            if (items.Count == 0)
-            {
-                continue;
-            }
+            var items = column.ToList();
             foreach (var item in items)
             {
                 item.DesiredY = -0.05 + item.DirectionY * (item.OuterRadius + 0.10);
             }
             items.Sort((left, right) => left.DesiredY.CompareTo(right.DesiredY));
-            var positions = new List<double>(items.Count);
-            foreach (var item in items)
-            {
-                positions.Add(positions.Count == 0
-                    ? item.DesiredY
-                    : Math.Max(item.DesiredY, positions[^1] + minGap));
-            }
-            const double lower = -1.06;
-            const double upper = 1.02;
-            if (positions[^1] > upper)
-            {
-                var shift = positions[^1] - upper;
-                for (var index = 0; index < positions.Count; index++)
-                {
-                    positions[index] -= shift;
-                }
-            }
-            for (var index = positions.Count - 2; index >= 0; index--)
-            {
-                positions[index] = Math.Min(positions[index], positions[index + 1] - minGap);
-            }
-            if (positions[0] < lower)
-            {
-                var shift = lower - positions[0];
-                for (var index = 0; index < positions.Count; index++)
-                {
-                    positions[index] += shift;
-                }
-                var overflow = positions[^1] - upper;
-                if (overflow > 0)
-                {
-                    for (var index = 0; index < positions.Count; index++)
-                    {
-                        positions[index] -= overflow;
-                    }
-                }
-            }
+            var nextY = lower;
             for (var index = 0; index < items.Count; index++)
             {
-                items[index].LabelY = positions[index];
+                var lastAvailableY = upper - (items.Count - index - 1) * gap;
+                var y = Math.Min(Math.Max(items[index].DesiredY, nextY), lastAvailableY);
+                items[index].LabelY = y;
+                nextY = y + gap;
             }
         }
+        return fontSize;
     }
 
     public static void MoveLabel(ChartScene scene, string label, double y, double lineEndX)
@@ -238,8 +208,17 @@ public static class ChartSceneBuilder
         {
             return;
         }
+        SetLabelPosition(shape, y, lineEndX, shape.ElbowX);
+    }
+
+    public static void MoveLeaderBend(LabelShape shape, double x, double y) =>
+        SetLabelPosition(shape, y, shape.LineEndX, x);
+
+    public static void SetLabelPosition(LabelShape shape, double y, double lineEndX, double elbowX)
+    {
         shape.Y = Math.Clamp(y, -1.16, 1.14);
         shape.LineEndX = Math.Clamp(lineEndX, -1.46, 1.46);
+        shape.ElbowX = Math.Clamp(elbowX, -1.62, 1.62);
     }
 
     public static void ResetLabel(ChartScene scene, string label)
@@ -249,17 +228,22 @@ public static class ChartSceneBuilder
         {
             return;
         }
-        shape.Y = shape.AutoY;
-        shape.LineEndX = shape.AutoLineEndX;
+        ResetPosition(shape);
     }
 
     public static void ResetAllLabels(ChartScene scene)
     {
         foreach (var shape in scene.Labels)
         {
-            shape.Y = shape.AutoY;
-            shape.LineEndX = shape.AutoLineEndX;
+            ResetPosition(shape);
         }
+    }
+
+    private static void ResetPosition(LabelShape shape)
+    {
+        shape.Y = shape.AutoY;
+        shape.LineEndX = shape.AutoLineEndX;
+        shape.ElbowX = shape.AutoElbowX;
     }
 
     public static void ApplyOffsets(ChartScene scene, IReadOnlyDictionary<string, LayoutOffset> offsets)
@@ -268,8 +252,8 @@ public static class ChartSceneBuilder
         {
             if (offsets.TryGetValue(shape.Label, out var offset))
             {
-                shape.Y = Math.Clamp(shape.AutoY + offset.Dy, -1.16, 1.14);
-                shape.LineEndX = Math.Clamp(shape.AutoLineEndX + offset.Dx, -1.46, 1.46);
+                SetLabelPosition(shape, shape.AutoY + offset.Dy, shape.AutoLineEndX + offset.Dx,
+                    shape.AutoElbowX + offset.ElbowDx);
             }
         }
     }
@@ -280,7 +264,7 @@ public static class ChartSceneBuilder
         foreach (var shape in scene.Labels)
         {
             var offset = shape.Offset;
-            if (Math.Abs(offset.Dx) > 1e-4 || Math.Abs(offset.Dy) > 1e-4)
+            if (Math.Abs(offset.Dx) > 1e-4 || Math.Abs(offset.Dy) > 1e-4 || Math.Abs(offset.ElbowDx) > 1e-4)
             {
                 result[shape.Label] = offset;
             }

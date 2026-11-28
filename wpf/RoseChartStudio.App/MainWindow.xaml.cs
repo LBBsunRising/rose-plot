@@ -43,6 +43,8 @@ public partial class MainWindow : Window
     private SheetTable? _sheet;
     private string? _filePath;
     private bool _pastedData;
+    private bool _editorChanged;
+    private Dictionary<string, SheetTable> _editedSheets = new(StringComparer.Ordinal);
     private DataTable? _editorTable;
     private DataTable? _hookedEditorTable;
     private int _contextRow = -1;
@@ -53,11 +55,15 @@ public partial class MainWindow : Window
     private Dictionary<string, LayoutOffset>? _pendingUndo;
     private string? _selectedLabel;
     private string _groupFilter = "全部色系";
+    private string _browsedPaletteId = "legacy_project";
     private bool _populatingGroupFilter;
     private List<ChartStateDto> _pendingSavedCharts = new();
     private string? _pendingActiveColumn;
     private bool _pendingChartsConsumed;
     private bool _inlineTitleEditing;
+    private bool _canvasOnly;
+    private bool _showDataInCompactMode = true;
+    private const double CompactWidth = 1160;
     private string _titleBeforeInlineEdit = "";
 
     private const string AllGroups = "全部色系";
@@ -71,7 +77,6 @@ public partial class MainWindow : Window
         SheetPreviewGrid.LoadingRow += (_, e) =>
             e.Row.Header = (e.Row.GetIndex() + 2).ToString(CultureInfo.InvariantCulture);
         _export.OutputDirectory = Path.Combine(AppContext.BaseDirectory, "output");
-        Directory.CreateDirectory(_export.OutputDirectory);
         _settings = _settingsService.Load();
         ApplyPersistedSettings();
         ChartTabs.ItemsSource = _charts;
@@ -84,6 +89,11 @@ public partial class MainWindow : Window
         ChartView.LabelResetRequested += OnLabelResetRequested;
         ChartView.TitleEditRequested += OnTitleEditRequested;
         Loaded += OnWindowLoaded;
+        SizeChanged += (_, e) =>
+        {
+            if ((e.NewSize.Width < CompactWidth) != (e.PreviousSize.Width < CompactWidth))
+                UpdatePaneLayout();
+        };
         Closing += OnWindowClosing;
     }
 
@@ -95,6 +105,8 @@ public partial class MainWindow : Window
         var work = SystemParameters.WorkArea;
         var availableWidth = work.Width > 200 ? work.Width : 1520;
         var availableHeight = work.Height > 200 ? work.Height : 940;
+        MinWidth = Math.Min(MinWidth, availableWidth);
+        MinHeight = Math.Min(MinHeight, availableHeight);
         var maxWidth = Math.Max(MinWidth, availableWidth * 0.96);
         var maxHeight = Math.Max(MinHeight, availableHeight * 0.92);
         Width = Math.Clamp(_settings.Window.Width, MinWidth, maxWidth);
@@ -175,6 +187,7 @@ public partial class MainWindow : Window
 
     private void OnWindowLoaded(object sender, RoutedEventArgs e)
     {
+        UpdatePaneLayout();
         PopulateGroupFilter();
         InitializeStyleControls();
         InitializeExportControls();
@@ -199,7 +212,8 @@ public partial class MainWindow : Window
                               !args[fileIndex + 1].StartsWith("--", StringComparison.Ordinal)
                 ? args[fileIndex + 1]
                 : _settings.File;
-            if (!string.IsNullOrWhiteSpace(initialFile) && File.Exists(initialFile))
+            var hasSavedEdits = fileIndex < 0 && _settings.EditedSheets.Count > 0;
+            if (!string.IsNullOrWhiteSpace(initialFile) && (File.Exists(initialFile) || hasSavedEdits))
             {
                 LoadWorkbook(initialFile);
             }
@@ -288,24 +302,38 @@ public partial class MainWindow : Window
     {
         try
         {
-            _pastedData = false;
-            SheetCombo.IsEnabled = true;
-            _filePath = path;
-            FileNameText.Text = Path.GetFileName(path);
-            FileTextBox.Text = path;
-            _sheetNames = _excel.GetSheetNames(path);
-            _suppress = true;
-            SheetCombo.ItemsSource = _sheetNames;
-            SheetCombo.SelectedIndex = _sheetNames.Count > 0 ? 0 : -1;
-            _suppress = false;
-            if (_sheetNames.Count == 0)
+            var fullPath = Path.GetFullPath(path);
+            var resume = !_pendingChartsConsumed && !string.IsNullOrWhiteSpace(_settings.File)
+                && string.Equals(fullPath, Path.GetFullPath(_settings.File), StringComparison.OrdinalIgnoreCase);
+            var edits = resume ? _settings.EditedSheets : new Dictionary<string, SheetTable>(StringComparer.Ordinal);
+            var sourceMissing = resume && edits.Count > 0 && !File.Exists(fullPath);
+            IReadOnlyList<string> sheetNames = sourceMissing ? edits.Keys.ToArray() : _excel.GetSheetNames(fullPath);
+            if (sheetNames.Count == 0)
             {
                 SetStatus("工作簿中没有工作表", error: true);
-                UpdateEmptyState();
                 return;
             }
-            LoadSheet(_sheetNames[0]);
-            SetStatus($"已打开 {Path.GetFileName(path)}", error: false);
+            var savedSheet = resume ? _settings.Sheet : null;
+            var sheetName = sheetNames.FirstOrDefault(name => name == savedSheet) ?? sheetNames[0];
+            // A manual reopen reads fresh workbook data. Automatic resume also restores local edits.
+            var sheet = edits.GetValueOrDefault(sheetName) ?? _excel.ReadSheet(fullPath, sheetName);
+            if (!resume || (savedSheet is not null && savedSheet != sheetName))
+            {
+                _pendingSavedCharts.Clear();
+                _pendingActiveColumn = null;
+            }
+            _filePath = fullPath;
+            _editedSheets = edits;
+            _sheetNames = sheetNames;
+            FileTextBox.Text = fullPath;
+            _suppress = true;
+            SheetCombo.IsEnabled = true;
+            SheetCombo.ItemsSource = _sheetNames;
+            SheetCombo.SelectedItem = sheetName;
+            _suppress = false;
+            ApplySheet(sheet, sheetName, pasted: false);
+            if (sourceMissing)
+                SetStatus("原工作簿暂不可用，已恢复本地编辑的工作表", error: false);
         }
         catch (Exception exception)
         {
@@ -322,11 +350,14 @@ public partial class MainWindow : Window
         }
         try
         {
-            var sheet = _excel.ReadSheet(_filePath, sheetName);
+            var sheet = _editedSheets.GetValueOrDefault(sheetName) ?? _excel.ReadSheet(_filePath, sheetName);
             ApplySheet(sheet, sheetName, pasted: false);
         }
         catch (Exception exception)
         {
+            _suppress = true;
+            SheetCombo.SelectedItem = _sheet?.SheetName;
+            _suppress = false;
             SetStatus("读取工作表失败", error: true);
             MessageBox.Show(this, exception.Message, "读取工作表失败", MessageBoxButton.OK, MessageBoxImage.Error);
         }
@@ -348,12 +379,19 @@ public partial class MainWindow : Window
         BuildColumnOptions();
         RestoreOrCreateCharts();
         BuildSheetPreview();
+        UpdateWorkbookCaption(sheet.SheetName);
         SetStatus(
             pasted
                 ? $"已载入粘贴数据 · {sheet.RowCount} 行"
                 : $"已读取工作表「{sourceLabel}」 · {sheet.RowCount} 行",
             error: false);
         UpdatePasteButtonText();
+    }
+
+    private void UpdateWorkbookCaption(string sheetName)
+    {
+        if (_filePath is not null)
+            FileNameText.Text = Path.GetFileName(_filePath) + (_editedSheets.ContainsKey(sheetName) ? " · 本地编辑" : "");
     }
 
     private void UpdatePasteButtonText()
@@ -381,14 +419,21 @@ public partial class MainWindow : Window
     private void ApplyEditedSheet(SheetTable sheet)
     {
         var activeColumn = _activeChart?.ColumnName;
-        var keepCharts = _charts.Count > 0 &&
-                         _charts.All(chart => sheet.Headers.Any(header =>
-                             string.Equals(header, chart.ColumnName, StringComparison.Ordinal)));
-        SetPastedSourceUi();
+        if (_filePath is null)
+        {
+            SetPastedSourceUi();
+            _pastedData = true;
+        }
+        else if (_editorChanged)
+        {
+            _editedSheets[sheet.SheetName] = sheet;
+        }
+        UpdateWorkbookCaption(sheet.SheetName);
         _sheet = sheet;
-        _pastedData = true;
+        foreach (var removed in _charts.Where(chart => !sheet.Headers.Contains(chart.ColumnName, StringComparer.Ordinal)).ToList())
+            _charts.Remove(removed);
         BuildColumnOptions();
-        if (keepCharts)
+        if (_charts.Count > 0)
         {
             RefreshColumnSelection();
             RebuildAllCharts();
@@ -442,8 +487,10 @@ public partial class MainWindow : Window
         if (!ReferenceEquals(_hookedEditorTable, _editorTable))
         {
             _hookedEditorTable = _editorTable;
-            _editorTable.ColumnChanged += (_, _) => UpdateEditorGenerateState();
-            _editorTable.RowChanged += (_, _) => UpdateEditorGenerateState();
+            _editorTable.ColumnChanged += (_, _) => EditorChanged();
+            _editorTable.RowChanged += (_, _) => EditorChanged();
+            _editorTable.RowDeleted += (_, _) => _editorChanged = true;
+            _editorTable.Columns.CollectionChanged += (_, _) => EditorChanged();
         }
         BlankPasteGrid.Columns.Clear();
         for (var index = 0; index < _editorTable.Columns.Count; index++)
@@ -483,7 +530,7 @@ public partial class MainWindow : Window
 
     private static string[] MakeEditorHeaders(IReadOnlyList<string> source, int columnCount)
     {
-        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var used = new HashSet<string>(StringComparer.Ordinal);
         var headers = new string[columnCount];
         for (var index = 0; index < columnCount; index++)
         {
@@ -539,6 +586,13 @@ public partial class MainWindow : Window
         }
         _editorTable = table;
         BindEditorTable();
+        _editorChanged = false;
+    }
+
+    private void EditorChanged()
+    {
+        _editorChanged = true;
+        UpdateEditorGenerateState();
     }
 
     private void UpdateEditorGenerateState()
@@ -641,6 +695,7 @@ public partial class MainWindow : Window
                 return;
             }
             PopulateEditorFromSheet(result.Table);
+            _editorChanged = true;
             if (_editorTable is { Rows.Count: > 0, Columns.Count: > 0 })
             {
                 SelectEditorCell(0, 0);
@@ -881,7 +936,7 @@ public partial class MainWindow : Window
         }
         BlankPasteGrid.CommitEdit(DataGridEditingUnit.Cell, true);
         BlankPasteGrid.CommitEdit(DataGridEditingUnit.Row, true);
-        var sheet = ReadSheetFromEditor();
+        var sheet = _sheet is not null && !_editorChanged ? _sheet : ReadSheetFromEditor();
         if (sheet is null)
         {
             PasteGridStatus.Text = "表格中还没有可生成图表的数据，请先粘贴或输入内容。";
@@ -926,6 +981,9 @@ public partial class MainWindow : Window
             return null;
         }
 
+        // Preserve schema in an existing sheet even when the last column is entirely blank.
+        if (_sheet is not null)
+            lastColumn = headers.Count - 1;
         var trimmedHeaders = headers.Take(lastColumn + 1).ToArray();
         var trimmedRows = rows
             .Take(lastRow + 1)
@@ -940,7 +998,7 @@ public partial class MainWindow : Window
         }
         return new SheetTable
         {
-            SheetName = "粘贴数据",
+            SheetName = _filePath is null ? "粘贴数据" : _sheet!.SheetName,
             Headers = trimmedHeaders,
             Rows = trimmedRows,
         };
@@ -1200,15 +1258,15 @@ public partial class MainWindow : Window
         return "#191C1B";
     }
 
-    private static Palette GetPalette(string paletteId)
+    private Palette GetPalette(string paletteId)
     {
         try
         {
-            return PaletteLibrary.ById(paletteId);
+            return _settings.Colors.Apply(PaletteLibrary.ById(paletteId));
         }
         catch (KeyNotFoundException)
         {
-            return PaletteLibrary.ById("legacy_project");
+            return _settings.Colors.Apply(PaletteLibrary.ById("legacy_project"));
         }
     }
 
@@ -1497,7 +1555,7 @@ public partial class MainWindow : Window
         ChartView.SetScene(_activeChart.Scene);
         ChartView.HighlightLabel(_selectedLabel);
         AutoArrangeButton.IsEnabled = true;
-        DragHintText.Text = "拖动标签微调位置 · 双击标签复位 · 点击图表标题直接编辑";
+        DragHintText.Text = "拖动标签或引出线调整位置，双击复位";
         LayoutStateText.Text = _activeChart.Layout.Count > 0 ? "布局：自定义" : "布局：自动";
         UpdateUndoButtons();
     }
@@ -1582,10 +1640,10 @@ public partial class MainWindow : Window
     private void RebuildPalettePage()
     {
         var chart = _activeChart;
-        var currentId = chart?.PaletteId;
-        var current = GetPalette(string.IsNullOrWhiteSpace(currentId) ? "legacy_project" : currentId!);
+        var current = GetPalette(string.IsNullOrWhiteSpace(chart?.PaletteId) ? _browsedPaletteId : chart.PaletteId);
+        var currentId = current.Id;
         CurrentPaletteSwatches.ItemsSource = current.Colors
-            .Select(color => (Brush)new SolidColorBrush(ColorUtil.ToColor(color, Colors.Gray)))
+            .Select((color, index) => new PaletteSwatch(index, color))
             .ToList();
         CurrentPaletteName.Text = current.Name;
         CurrentPaletteMeta.Text = $"{current.Colors.Count} 色";
@@ -1603,7 +1661,7 @@ public partial class MainWindow : Window
         {
             RecommendHint.Text = $"为 {labelCount} 个类别推荐";
             RecPalettes.ItemsSource = recommended
-                .Select(palette => BuildPaletteCard(palette, palette.Id == currentId, ""))
+                .Select(palette => BuildPaletteCard(_settings.Colors.Apply(palette), palette.Id == currentId, ""))
                 .ToList();
         }
         else
@@ -1618,7 +1676,7 @@ public partial class MainWindow : Window
             .Select(palette =>
             {
                 var duplicated = palette.Id == currentId && recIds.Contains(palette.Id);
-                return BuildPaletteCard(palette, palette.Id == currentId && !duplicated, duplicated ? "已选" : "");
+                return BuildPaletteCard(_settings.Colors.Apply(palette), palette.Id == currentId && !duplicated, duplicated ? "已选" : "");
             })
             .ToList();
 
@@ -1665,21 +1723,17 @@ public partial class MainWindow : Window
 
     private void PaletteCard_Click(object sender, RoutedEventArgs e)
     {
-        if (_activeChart is null || sender is not Button button || button.Tag is not string paletteId)
+        if (sender is not Button { Tag: string paletteId })
         {
             return;
         }
-        if (string.Equals(_activeChart.PaletteId, paletteId, StringComparison.Ordinal))
+        _browsedPaletteId = paletteId;
+        if (_activeChart is null)
         {
+            RebuildPalettePage();
             return;
         }
-        _activeChart.PaletteId = paletteId;
-        var palette = GetPalette(paletteId);
-        RecomputeColors(_activeChart);
-        BuildScene(_activeChart);
-        RenderActiveChart();
-        RebuildPalettePage();
-        SetStatus($"已应用配色方案：{palette.Name}", error: false);
+        ApplyPaletteById(paletteId);
     }
 
     private void GroupFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1721,8 +1775,8 @@ public partial class MainWindow : Window
         {
             return;
         }
-        var dialog = new ColorPickerDialog(_activeChart.LabelSingleColor, "选择统一标签颜色") { Owner = this };
-        if (dialog.ShowDialog() != true)
+        var dialog = PickColor(_activeChart.LabelSingleColor, "选择统一标签颜色");
+        if (dialog is null)
         {
             return;
         }
@@ -1745,9 +1799,17 @@ public partial class MainWindow : Window
             return;
         }
         var initial = _activeChart.FillColors.TryGetValue(label, out var fill) ? fill : "#CCCCCC";
-        var dialog = new ColorPickerDialog(initial, $"选择「{label}」的颜色") { Owner = this };
-        if (dialog.ShowDialog() != true)
+        var palette = GetPalette(_activeChart.PaletteId);
+        var dialog = PickColor(initial, $"选择「{label}」的颜色", palette.Name);
+        if (dialog is null)
         {
+            return;
+        }
+        if (dialog.SaveToPalette)
+        {
+            _activeChart.Overrides.Remove(label);
+            _settings.Colors.Edit(palette.Id).Categories[label] = dialog.SelectedHex;
+            RefreshChartsUsingPalette(palette);
             return;
         }
         _activeChart.Overrides[label] = dialog.SelectedHex;
@@ -1756,6 +1818,39 @@ public partial class MainWindow : Window
         RenderActiveChart();
         RebuildPalettePage();
         SetStatus($"已设置「{label}」的颜色", error: false);
+    }
+
+    private ColorPickerDialog? PickColor(string initial, string title, string? paletteName = null)
+    {
+        var dialog = new ColorPickerDialog(initial, title, _settings.Colors.RecentColors, paletteName) { Owner = this };
+        if (dialog.ShowDialog() != true)
+            return null;
+        _settings.Colors.Remember(dialog.SelectedHex);
+        return dialog;
+    }
+
+    private void PaletteSwatch_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: PaletteSwatch swatch })
+            return;
+        var palette = GetPalette(string.IsNullOrWhiteSpace(_activeChart?.PaletteId) ? _browsedPaletteId : _activeChart.PaletteId);
+        var dialog = PickColor(swatch.Hex, $"{palette.Name} · 第 {swatch.Index + 1} 色");
+        if (dialog is null)
+            return;
+        _settings.Colors.Edit(palette.Id).Slots[swatch.Index] = dialog.SelectedHex;
+        RefreshChartsUsingPalette(palette);
+    }
+
+    private void RefreshChartsUsingPalette(Palette palette)
+    {
+        foreach (var chart in _charts.Where(chart => chart.PaletteId == palette.Id))
+        {
+            RecomputeColors(chart);
+            BuildScene(chart);
+        }
+        RenderActiveChart();
+        RebuildPalettePage();
+        SetStatus($"已更新「{palette.Name}」调色盘", error: false);
     }
 
     // ------------------------------------------------------------------
@@ -2029,8 +2124,8 @@ public partial class MainWindow : Window
 
     private void EdgeColor_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new ColorPickerDialog(_style.EdgeColor, "选择扇区描边颜色") { Owner = this };
-        if (dialog.ShowDialog() != true)
+        var dialog = PickColor(_style.EdgeColor, "选择扇区描边颜色");
+        if (dialog is null)
         {
             return;
         }
@@ -2041,8 +2136,8 @@ public partial class MainWindow : Window
 
     private void CenterColor_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new ColorPickerDialog(_style.CenterColor, "选择中心文字颜色") { Owner = this };
-        if (dialog.ShowDialog() != true)
+        var dialog = PickColor(_style.CenterColor, "选择中心文字颜色");
+        if (dialog is null)
         {
             return;
         }
@@ -2142,9 +2237,12 @@ public partial class MainWindow : Window
         }
         var previous = _pendingUndo ?? _activeChart.SnapshotLayout();
         _activeChart.Layout = ChartSceneBuilder.CollectOffsets(_activeChart.Scene);
-        PushUndo(_activeChart, previous);
         _pendingUndo = null;
         LayoutStateText.Text = _activeChart.Layout.Count > 0 ? "布局：自定义" : "布局：自动";
+        if (previous.Count == _activeChart.Layout.Count && previous.All(pair =>
+                _activeChart.Layout.TryGetValue(pair.Key, out var offset) && offset == pair.Value))
+            return;
+        PushUndo(_activeChart, previous);
         UpdateUndoButtons();
         SetStatus($"已调整「{e.Label}」的位置 · Ctrl+Z 可撤销", error: false);
     }
@@ -2202,50 +2300,51 @@ public partial class MainWindow : Window
 
     private void RailData_Click(object sender, RoutedEventArgs e)
     {
-        SetSidePanes(dataVisible: true, inspectorVisible: true);
+        _canvasOnly = false;
+        _showDataInCompactMode = true;
+        UpdatePaneLayout();
         DataScrollViewer.ScrollToTop();
     }
 
     private void RailChart_Click(object sender, RoutedEventArgs e)
     {
-        var focused = DataPaneColumn.Width.Value < 1 && InspectorPaneColumn.Width.Value < 1;
-        SetSidePanes(dataVisible: focused, inspectorVisible: focused);
-        RailChartButton.Background = focused
-            ? Brushes.Transparent
-            : (Brush)FindResource("RailActive");
+        _canvasOnly = !_canvasOnly;
+        UpdatePaneLayout();
     }
 
     private void RailPalette_Click(object sender, RoutedEventArgs e)
     {
-        SetSidePanes(dataVisible: true, inspectorVisible: true);
         SelectRightTab("palette");
     }
 
     private void RailStyle_Click(object sender, RoutedEventArgs e)
     {
-        SetSidePanes(dataVisible: true, inspectorVisible: true);
         SelectRightTab("style");
     }
 
     private void RailExport_Click(object sender, RoutedEventArgs e)
     {
-        SetSidePanes(dataVisible: true, inspectorVisible: true);
         SelectRightTab("export");
     }
 
-    private void SetSidePanes(bool dataVisible, bool inspectorVisible)
+    private void UpdatePaneLayout()
     {
-        DataPaneColumn.MinWidth = dataVisible ? 260 : 0;
-        DataPaneColumn.Width = dataVisible ? new GridLength(22, GridUnitType.Star) : new GridLength(0);
-        InspectorPaneColumn.MinWidth = inspectorVisible ? 310 : 0;
+        var compact = ActualWidth < CompactWidth;
+        var dataVisible = !_canvasOnly && (!compact || _showDataInCompactMode);
+        var inspectorVisible = !_canvasOnly && (!compact || !_showDataInCompactMode);
+        DataPane.Visibility = dataVisible ? Visibility.Visible : Visibility.Collapsed;
+        InspectorPane.Visibility = inspectorVisible ? Visibility.Visible : Visibility.Collapsed;
+        DataPaneColumn.MinWidth = dataVisible ? 230 : 0;
+        DataPaneColumn.Width = dataVisible ? new GridLength(21, GridUnitType.Star) : new GridLength(0);
+        InspectorPaneColumn.MinWidth = inspectorVisible ? 292 : 0;
         InspectorPaneColumn.Width = inspectorVisible ? new GridLength(26, GridUnitType.Star) : new GridLength(0);
-        if (dataVisible && inspectorVisible)
-        {
-            RailChartButton.Background = Brushes.Transparent;
-        }
+        RailChartButton.Background = _canvasOnly ? (Brush)FindResource("RailActive") : Brushes.Transparent;
     }
     private void SelectRightTab(string name)
     {
+        _canvasOnly = false;
+        _showDataInCompactMode = false;
+        UpdatePaneLayout();
         switch (name.Trim().ToLowerInvariant())
         {
             case "style":
@@ -2260,7 +2359,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ExportNav_Click(object sender, RoutedEventArgs e) => ExportTab.IsChecked = true;
+    private void ExportNav_Click(object sender, RoutedEventArgs e) => SelectRightTab("export");
 
     private void RightTab_Checked(object sender, RoutedEventArgs e)
     {
@@ -2445,9 +2544,9 @@ public partial class MainWindow : Window
     private void ExportAll_Click(object sender, RoutedEventArgs e)
     {
         UpdateExportFromControls();
+        var paths = new List<string>();
         try
         {
-            var paths = new List<string>();
             foreach (var chart in _charts.Where(chart => chart.Scene is not null).ToList())
             {
                 paths.Add(ExportScene(chart, paths.Count + 1));
@@ -2460,8 +2559,9 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            SetStatus("导出失败", error: true);
-            MessageBox.Show(this, exception.Message, "导出失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            var message = $"已导出 {paths.Count} 张图，下一张导出失败";
+            SetStatus(message, error: true);
+            MessageBox.Show(this, message + Environment.NewLine + exception.Message, "导出失败", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -2505,17 +2605,12 @@ public partial class MainWindow : Window
             Dpi = _export.Dpi,
             Transparent = _export.Transparent && format == "png",
         };
-        return format switch
-        {
-            "svg" => ChartExportService.ExportSvg(chart.Scene!, options, path),
-            "pdf" => ChartExportService.ExportPdf(chart.Scene!, options, path),
-            _ => ChartExportService.ExportPng(chart.Scene!, options, path),
-        };
+        return ChartExportService.ExportUnique(chart.Scene!, options, path);
     }
 
     private static string SanitizeFilename(string text)
     {
-        var cleaned = Regex.Replace(text, "[\\\\/:*?\"<>|]+", "_").Trim(' ', '.');
+        var cleaned = Regex.Replace(text, "[\\\\/:*?\"<>|\\x00-\\x1F]+", "_").Trim(' ', '.');
         return string.IsNullOrWhiteSpace(cleaned) ? "rose-chart" : cleaned;
     }
 
@@ -2612,6 +2707,7 @@ public partial class MainWindow : Window
             }
             _settings.File = _filePath;
             _settings.Sheet = _sheet?.SheetName;
+            _settings.EditedSheets = _filePath is null ? new(StringComparer.Ordinal) : _editedSheets;
             _settings.ActiveChartColumn = _activeChart?.ColumnName;
             _settings.Charts = _charts.Select(ToDto).ToList();
             if (_pastedData)
@@ -2657,9 +2753,10 @@ public partial class MainWindow : Window
             }
             _settingsService.Save(_settings);
         }
-        catch
+        catch (Exception exception)
         {
-            // persistence must never block closing
+            e.Cancel = MessageBox.Show(this, $"无法保存本次修改。{exception.Message}\n\n仍要退出吗？",
+                "保存失败", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes;
         }
     }
 

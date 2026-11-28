@@ -95,7 +95,7 @@ public static class TabularDataParser
         IReadOnlyList<string> source, int columnCount, bool firstRowIsHeader)
     {
         var headers = new string[columnCount];
-        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var used = new HashSet<string>(StringComparer.Ordinal);
         for (var index = 0; index < columnCount; index++)
         {
             var raw = index < source.Count ? source[index].Trim() : "";
@@ -120,47 +120,33 @@ public static class TabularDataParser
     private static string Get(IReadOnlyList<string> row, int index) =>
         index < row.Count ? row[index] : "";
 
-    /// <summary>Pick the separator with the most occurrences outside quoted fields.</summary>
+    /// <summary>Prefer a consistent table shape, including the header, over punctuation inside a cell.</summary>
     private static char DetectDelimiter(string text)
     {
         var candidates = new[] { '\t', ',', ';', '|' };
-        var scores = candidates.ToDictionary(candidate => candidate, _ => 0);
-        var inQuotes = false;
-        var linesSeen = 0;
-        for (var index = 0; index < text.Length && linesSeen < 5; index++)
+        var best = '\0';
+        var bestScore = (Header: false, Consistent: 0, Separated: 0);
+        foreach (var candidate in candidates)
         {
-            var c = text[index];
-            if (c == '"')
+            var (rows, _) = ParseRecords(text, candidate, limit: 5);
+            var widths = rows.Where(row => row.Any(cell => cell.Length > 0))
+                .Select(row => row.Count).ToArray();
+            var headerWidth = widths.FirstOrDefault();
+            var separated = widths.Count(width => width > 1);
+            if (separated == 0) continue;
+            var consistent = headerWidth > 1 ? widths.Count(width => width == headerWidth) : 0;
+            var score = (headerWidth > 1, consistent, separated);
+            if (score.CompareTo(bestScore) > 0)
             {
-                if (inQuotes && index + 1 < text.Length && text[index + 1] == '"')
-                {
-                    index++;
-                    continue;
-                }
-                inQuotes = !inQuotes;
-                continue;
-            }
-            if (inQuotes)
-            {
-                continue;
-            }
-            if (c == '\n')
-            {
-                linesSeen++;
-                continue;
-            }
-            if (scores.ContainsKey(c))
-            {
-                scores[c]++;
+                best = candidate;
+                bestScore = score;
             }
         }
-
-        var best = scores.OrderByDescending(pair => pair.Value).First();
-        return best.Value > 0 ? best.Key : '\0';
+        return best;
     }
 
     private static (List<List<string>> Records, bool UnclosedQuote) ParseRecords(
-        string text, char delimiter)
+        string text, char delimiter, int limit = int.MaxValue)
     {
         var records = new List<List<string>>();
         var row = new List<string>();
@@ -215,6 +201,7 @@ public static class TabularDataParser
             else if (c == '\n')
             {
                 FlushRow();
+                if (records.Count == limit) break;
             }
             else
             {

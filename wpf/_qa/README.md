@@ -16,6 +16,8 @@
 | `shots/final/37_default_proportions.png` | 默认 1520×940 的 22 / 56 / 26 三栏比例 |
 | `shots/final/38_compact.png` | 1080×640 最小窗口：三栏仍可用、内部滚动 |
 | `shots/final/39_spacing_default.png` | 三栏卡片内部留白（26 / 22 / 22px 内边距） |
+| `shots/final/40_workspace.png` | 1440×860 窗口中的数据、画布与可编辑调色盘 |
+| `shots/final/41_compact_style.png` | 850×660 窗口中的画布和样式面板 |
 
 ## v3.3 现代工作台（历史）
 
@@ -47,7 +49,7 @@
 | `shots/final/15_paste_table_edit.png` | 生成后通过顶部“编辑数据”重新打开表格，编辑单元格 |
 | `shots/final/16_row_col_context_menu.png` | 与 Excel 一致：右键行号/列标题/单元格插入或删除行列 |
 
-截图通过 `PrintWindow` 从应用窗口本身捕获，避免桌面其他置顶窗口/广告浮层进入证据；默认窗口 1900×1175（1520×940 @125% DPI），最小窗口 1350×800（1080×640 @125%）。`contact_sheet.png` 为 8 个简笔风关键状态并排总览。
+截图 40 和 41 来自 WPF 实际窗口客户区。更早的截图通过 `PrintWindow` 捕获，`contact_sheet.png` 汇集了当时的简笔风界面。
 
 ## 导出样例
 
@@ -74,7 +76,7 @@ dotnet build .\RoseChartStudio.PerfHarness\RoseChartStudio.PerfHarness.csproj -c
 
 ## 测试
 
-- `test_runner.txt`：**172/172 通过**（色板 138、Excel/列识别 19、场景/几何 8）。
+- `test_runner.txt` 记录了全部 **180 项通过** 的结果，涵盖色板、表格解析、标签布局与导出。
 - 本会话沙箱下 VSTest testhost 无法启动（`Win32Exception(5)`），所以用 `RoseChartStudio.TestRunner` 直接反射执行同一测试程序集；普通环境可直接 `dotnet test`。
 
 ## 工具与注意事项

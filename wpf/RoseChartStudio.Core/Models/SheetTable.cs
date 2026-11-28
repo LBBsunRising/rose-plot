@@ -12,14 +12,20 @@ public sealed class SheetTable
 
     public int IndexOf(string header)
     {
+        var alternate = -1;
         for (var index = 0; index < Headers.Count; index++)
         {
-            if (string.Equals(Headers[index], header, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(Headers[index], header, StringComparison.Ordinal))
             {
                 return index;
             }
+            if (string.Equals(Headers[index], header, StringComparison.OrdinalIgnoreCase))
+            {
+                // Keep case-insensitive lookup for older callers only when it is unambiguous.
+                alternate = alternate == -1 ? index : -2;
+            }
         }
-        return -1;
+        return Math.Max(-1, alternate);
     }
 
     public IEnumerable<string> ValuesIn(string header)

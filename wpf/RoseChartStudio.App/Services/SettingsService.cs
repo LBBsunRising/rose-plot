@@ -14,10 +14,12 @@ public sealed class AppSettingsDocument
     public string? Sheet { get; set; }
     public string? ActiveChartColumn { get; set; }
     public List<ChartStateDto> Charts { get; set; } = new();
+    public Dictionary<string, SheetTable> EditedSheets { get; set; } = new(StringComparer.Ordinal);
     public WindowSettings Window { get; set; } = new();
     public ChartStyle Style { get; set; } = new();
     public ExportSettings Export { get; set; } = new();
     public List<string> RecentFiles { get; set; } = new();
+    public RoseChartStudio.Core.Palettes.PalettePreferences Colors { get; set; } = new();
 
     // v3 compatibility (read-only migration): the old fixed project/status charts.
     public string? CategoryColumn { get; set; }
@@ -90,16 +92,17 @@ public sealed class SettingsService
 
     public void Save(AppSettingsDocument document)
     {
+        SettingsPath = ResolveWritablePath();
+        var pending = SettingsPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            SettingsPath = ResolveWritablePath();
-            Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath) ?? AppContext.BaseDirectory);
-            var json = JsonSerializer.Serialize(document, _options);
-            File.WriteAllText(SettingsPath, json);
+            using (var stream = File.Create(pending))
+                JsonSerializer.Serialize(stream, document, _options);
+            File.Move(pending, SettingsPath, overwrite: true);
         }
-        catch
+        finally
         {
-            // Persistence is best-effort; never crash the app on close.
+            File.Delete(pending);
         }
     }
 
@@ -108,7 +111,7 @@ public sealed class SettingsService
         var portable = Path.Combine(AppContext.BaseDirectory, FileName);
         try
         {
-            var probe = portable + ".probe";
+            var probe = portable + "." + Guid.NewGuid().ToString("N") + ".probe";
             File.WriteAllText(probe, "probe");
             File.Delete(probe);
             return portable;

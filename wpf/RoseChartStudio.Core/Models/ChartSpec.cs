@@ -3,8 +3,8 @@ namespace RoseChartStudio.Core.Models;
 /// <summary>A (label, value) pair after ordering and zero filtering.</summary>
 public sealed record ChartPair(string Label, int Value);
 
-/// <summary>Label offset stored by the layout engine (data coordinate units).</summary>
-public sealed record LayoutOffset(double Dx, double Dy);
+/// <summary>Label displacement and horizontal bend displacement in chart coordinates.</summary>
+public sealed record LayoutOffset(double Dx, double Dy, double ElbowDx = 0);
 
 /// <summary>Input snapshot needed to build a chart scene.</summary>
 public sealed class ChartSpec

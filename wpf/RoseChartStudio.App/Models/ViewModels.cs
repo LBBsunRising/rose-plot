@@ -154,6 +154,11 @@ public sealed class CategoryColorRow
     public string Meta { get; init; } = "";
 }
 
+public sealed record PaletteSwatch(int Index, string Hex)
+{
+    public string Description => $"编辑调色盘第 {Index + 1} 色（{Hex}）";
+}
+
 public sealed class ExportSettings
 {
     public string Format { get; set; } = "png";

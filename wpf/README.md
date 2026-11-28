@@ -14,7 +14,10 @@ v3.4 起采用简笔风纸墨界面；v3.3 起采用现代工作台骨架；v3.2
 - 图表标签页动态生成，支持添加、移除、切换；每张图独立保存配色、标题、排序、标签位置。
 - 每个图表的**标签页名称**与**图表内大标题**可分别自定义：标签页名称可在左侧编辑或双击标签页改名；图表大标题可直接在预览画布上**点击标题**，或点标题右上角铅笔**内联编辑**（左侧/样式页字段仍同步），随设置持久化。
 - 打开工作簿时只会**建议**检测到的类别/状态列（规则同 v2 `ColumnDetector`），不再硬编码任何业务列；后续可自由增删任意列。
-- 右侧配色/样式/导出始终作用于当前图；「导出当前图 / 导出全部图表」完成后会自动在 Windows 资源管理器中打开输出文件夹。
+- 点击「配色」中当前方案的色块可以编辑调色盘，使用该方案的图表会同步更新。修改类别颜色时可选择仅用于当前图，或勾选在调色盘中记住该类别。取色器会保存最近使用的 12 种颜色。
+- 每条引出线都由两段直线组成，从扇区连到折点，再水平连到标签。拖动折点或第一段可以调整折点位置，标签随折点上下移动。拖动水平尾段会连同标签一起移动。双击复位、撤销、重做和导出均包含引线位置。
+- 在「编辑数据」里确认的改动保存在本机，图表恢复时会优先读取本地编辑。手动重新打开同一个 Excel 文件会重新读取源文件。
+- 「导出当前图 / 导出全部图表」结束后会打开输出文件夹。同名文件会依次加上 (2)、(3) 等后缀。
 - 统计方式目前为**按行数计数**（每个取值出现的行数）；数值求和/平均值等聚合作为后续扩展点。
 - 设置 schema 升级为 v4（`Charts[]`），可迁移读取 v3 的固定 chart1/chart2 设置。
 
@@ -23,7 +26,7 @@ v3.4 起采用简笔风纸墨界面；v3.3 起采用现代工作台骨架；v3.2
 - v3.4 将整个界面改为「简笔风」：暖白点阵纸背景、墨线卡片、无阴影扁平控件、手写体（Segoe Print / KaiTi）、红色小印记、旋转便签卡片、虚线分隔、线性玫瑰图 Logo 与重绘的纸墨应用图标。
 - 控件行为仍来自 Material 3（outlined 文本框/下拉、复选框、滑杆、滚动条），但视觉 token 已改为纸墨色板；不再使用深色渐变、彩色阴影或大面积色块。
 - 保留「图表是唯一主角」的自绘图表与三栏工作台骨架；右侧属性页为线框分段按钮，图表标签为墨线下划线。
-- **窗口与比例**：启动尺寸默认按 1520×940 并自动限制在当前屏幕工作区内（工作区 96%×92%，至少保留 1080×640 最小窗口）；三栏按 22 / 56 / 26 的星号比例伸缩，左右面板带最小/最大宽度；窗口可自由拖动缩放，尺寸与最大化状态在关闭时保存，下次启动恢复并再次限制在可用屏幕内。
+- 默认窗口为 1520×940，会按屏幕工作区缩放并记住上次的尺寸。三栏按 21 / 53 / 26 分配可用宽度。窗口宽度低于 1160 时，左侧导航可切换数据与属性面板，也可进入专注画布。通常可缩至 760×560，小屏幕的下限随工作区调整。以上尺寸均为 Windows 逻辑像素。
 - 使用方式：`App.xaml` 合并 `BundledTheme` + `MaterialDesign3.Defaults.xaml`；`Themes/Tokens.xaml` 提供纸墨色板与纸张纹理，`Themes/Styles.xaml` 将按钮/卡片/标签重绘为线稿风格。
 
 ## 当前状态
@@ -35,10 +38,10 @@ v3.4 起采用简笔风纸墨界面；v3.3 起采用现代工作台骨架；v3.2
 | M3 交互 | ✅ | `06_drag.png`、`08_restored_layout.png`、perf 报告 |
 | M4 Excel / 设置 | ✅ | ClosedXML；设置自动持久化；动态 schema v4 |
 | M5 导出 | ✅ | `_qa/export/sample.png` / `.svg` / `.pdf`（透明 PNG、约 31KB 矢量 PDF） |
-| M6 测试 / 性能 / 截图 | ✅ | `_qa/test_runner.txt`：**172/172 通过**；截图见 `_qa/shots/final` |
+| M6 测试 / 性能 / 截图 | ✅ | **180/180 通过**，记录见 `_qa/test_runner.txt` |
 | v3.1 通用化 + Material 3 | ✅ | 本 README 与 `_qa/shots/final/contact_sheet.png` |
 | v3.3 现代工作台 UI | ✅ | `_qa/shots/final/20_modern_ui.png`、`21_modern_sample.png`、`22_modern_focus.png` |
-| v3.4 简笔风 UI | ✅ | `_qa/shots/final/30_sketch_blank.png`、`31_sketch_sample.png`、`33_sketch_focus.png` |
+| v3.4 简笔风 UI | ✅ | [宽窗口与调色盘](_qa/shots/final/40_workspace.png) · [窄窗口与样式面板](_qa/shots/final/41_compact_style.png) |
 
 ## 运行
 
@@ -84,7 +87,7 @@ dotnet build .\RoseChartStudio.slnx -c Release -m:1 -nr:false
 RoseChartStudio.App        WPF shell + Material 3 主题 + 动态图表工作台
 RoseChartStudio.Rendering  RoseChartView 分层 DrawingVisual + PNG/SVG/PDF 导出
 RoseChartStudio.Core       Excel 无关的色板/场景几何/标签布局/计数
-RoseChartStudio.Tests      xUnit（172 个 Fact/InlineData）
+RoseChartStudio.Tests      xUnit（180 个测试用例）
 RoseChartStudio.TestRunner 沙箱内 in-process xUnit 运行器
 RoseChartStudio.PerfHarness 12 标签拖拽 / 样式重建 / 缩放帧时间
 ```
@@ -100,7 +103,7 @@ RoseChartStudio.PerfHarness 12 标签拖拽 / 样式重建 / 缩放帧时间
 wpf\test.ps1
 ```
 
-- 当前结果：**passed=172 failed=0 skipped=0**。
+- 当前共 **180 项通过**，失败和跳过均为 0。
 - 性能（12 标签，1600×1000，Viewbox 缩放 1200×800）：拖标签更新 p95 0.38ms，帧间隔 p95 **16.66ms**（60fps 门禁通过）；样式重建 p95 0.78ms；窗口缩放不重建图表。
 - 证据：`_qa/perf/wpf_perf.json`、`_qa/test_runner.txt`。
 

@@ -135,7 +135,7 @@ public static class ChartDrawing
         ChartScene scene, LabelShape label, SceneMapper mapper, bool hover = false)
     {
         var style = scene.Style;
-        var fontSize = style.LabelFontSize + (hover ? 1.5 : 0.0);
+        var fontSize = scene.LabelFontSize + (hover ? 1.5 : 0.0);
         var lineStep = fontSize * SceneMapper.VirtualPerPoint * 1.104;
         var maxWidth = 0.0;
         var maxHeight = 0.0;
@@ -178,6 +178,8 @@ public static class ChartDrawing
             LineJoin = PenLineJoin.Round,
         };
         dc.DrawGeometry(null, pen, Polyline(points));
+        if (hover)
+            dc.DrawEllipse(Brushes.White, pen, mapper.ToVirtual(label.Bend), 4, 4);
 
         var bounds = MeasureLabel(scene, label, mapper, hover);
         if (highlight)
@@ -193,7 +195,7 @@ public static class ChartDrawing
             dc.Pop();
         }
 
-        var fontSize = style.LabelFontSize + (hover ? 1.5 : 0.0);
+        var fontSize = scene.LabelFontSize + (hover ? 1.5 : 0.0);
         var lineStep = fontSize * SceneMapper.VirtualPerPoint * 1.104;
         for (var index = 0; index < label.Lines.Count; index++)
         {

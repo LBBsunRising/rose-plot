@@ -4,11 +4,11 @@
         xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
         xmlns:rendering="clr-namespace:RoseChartStudio.Rendering;assembly=RoseChartStudio.Rendering"
         Title="玫瑰图工坊 · RoseChart Studio"
-        Width="1520" Height="940" MinWidth="1080" MinHeight="640"
+        Width="1520" Height="940" MinWidth="760" MinHeight="560"
         WindowStartupLocation="CenterScreen"
         ResizeMode="CanResizeWithGrip"
         SizeToContent="Manual"
-        Background="{StaticResource AppBackdropBrush}"
+        Background="{StaticResource AppBg}"
         Icon="Assets/icon.ico"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True">
@@ -73,12 +73,13 @@
 
         <DataTemplate x:Key="PaletteCardTemplate">
             <Button Style="{StaticResource PaletteButton}" Click="PaletteCard_Click"
-                    Tag="{Binding Id}" Margin="0,0,8,8" AutomationProperties.Name="{Binding Name}">
-                <Border x:Name="CardBorder" Background="{StaticResource Panel}"
-                        BorderBrush="{StaticResource Hairline}" BorderThickness="1"
+                    Tag="{Binding Id}" Margin="4" AutomationProperties.Name="{Binding Name}">
+                <Border x:Name="CardBorder" BorderThickness="1"
                         CornerRadius="10" Padding="10">
                     <Border.Style>
                         <Style TargetType="{x:Type Border}">
+                            <Setter Property="BorderBrush" Value="{StaticResource Hairline}" />
+                            <Setter Property="Background" Value="{StaticResource Panel}" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                     <Setter Property="BorderBrush" Value="{StaticResource Primary}" />
@@ -93,11 +94,11 @@
                     <StackPanel>
                         <ItemsControl ItemsSource="{Binding Swatches}" Height="22">
                             <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Width="14" Height="22" CornerRadius="3" Margin="0,0,2,0"
+                                    <Border Height="22" CornerRadius="3" Margin="0,0,2,0"
                                             Background="{Binding}" />
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -148,11 +149,11 @@
         </DataTemplate>
     </Window.Resources>
 
-    <Grid>
+    <Grid Background="{StaticResource AppBackdropBrush}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="80" />
+            <RowDefinition Height="68" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="48" />
+            <RowDefinition Height="40" />
         </Grid.RowDefinitions>
 
         <!-- Sketch app bar -->
@@ -160,11 +161,10 @@
                 BorderBrush="{StaticResource Ink}" BorderThickness="0,0,0,1.5">
             <Grid Margin="24,0,18,0">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <DockPanel Margin="0,0,16,0" VerticalAlignment="Center">
                     <Border Width="46" Height="46" CornerRadius="6"
                             Background="{StaticResource Paper}" BorderBrush="{StaticResource Ink}"
                             BorderThickness="1">
@@ -187,25 +187,14 @@
                     </Border>
                     <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="RoseChart Studio" Style="{StaticResource HeaderTitle}" />
-                        <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
-                            <TextBlock Text="玫瑰图工坊" Style="{StaticResource HeaderSubtitle}" />
-                            <TextBlock Text="  /  " Style="{StaticResource HeaderSubtitle}" />
+                        <DockPanel Margin="0,1,0,0">
+                            <TextBlock Text="玫瑰图工坊  /  " Style="{StaticResource HeaderSubtitle}" />
                             <TextBlock x:Name="FileNameText" Text="未打开文件"
-                                       Style="{StaticResource HeaderSubtitle}" />
-                        </StackPanel>
+                                       TextTrimming="CharacterEllipsis" Style="{StaticResource HeaderSubtitle}" />
+                        </DockPanel>
                     </StackPanel>
-                </StackPanel>
-                <Border Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center"
-                        Background="{StaticResource PaperWarm}" BorderBrush="{StaticResource Ink}"
-                        BorderThickness="1" CornerRadius="4" Padding="12,6">
-                    <StackPanel Orientation="Horizontal">
-                        <Ellipse Width="5" Height="5" Fill="{StaticResource Accent}"
-                                 VerticalAlignment="Center" />
-                        <TextBlock Text="数据可视化工作台" FontFamily="{StaticResource SketchFont}"
-                                   FontSize="12" Foreground="{StaticResource InkSoft}" Margin="7,0,0,0" />
-                    </StackPanel>
-                </Border>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                </DockPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="OpenButton" Style="{StaticResource AppBarPrimaryButton}"
                             Click="OpenFile_Click" Margin="0,0,10,0" ToolTip="打开 Excel 工作簿">
                         <StackPanel Orientation="Horizontal">
@@ -245,10 +234,10 @@
         <!-- body -->
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="64" />
-                <ColumnDefinition x:Name="DataPaneColumn" Width="22*" MinWidth="260" MaxWidth="360" />
-                <ColumnDefinition Width="56*" MinWidth="380" />
-                <ColumnDefinition x:Name="InspectorPaneColumn" Width="26*" MinWidth="310" MaxWidth="420" />
+                <ColumnDefinition Width="56" />
+                <ColumnDefinition x:Name="DataPaneColumn" Width="21*" MinWidth="230" MaxWidth="338" />
+                <ColumnDefinition Width="53*" />
+                <ColumnDefinition x:Name="InspectorPaneColumn" Width="26*" MinWidth="292" MaxWidth="416" />
             </Grid.ColumnDefinitions>
 
             <!-- simple-line navigation rail -->
@@ -289,10 +278,10 @@
             </Border>
 
             <!-- left inspector: data source / analysis columns / active chart -->
-            <Border Grid.Column="1" Margin="0,16,0,16" Style="{StaticResource PanelCard}">
+            <Border x:Name="DataPane" Grid.Column="1" Margin="14,14,0,10" Style="{StaticResource PanelCard}">
                 <ScrollViewer x:Name="DataScrollViewer" VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Disabled" Padding="26,26,20,26">
-                    <StackPanel>
+                              HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="16,18,12,20">
                         <Border Background="{StaticResource Sticky}" BorderBrush="{StaticResource StickyLine}"
                                 BorderThickness="1" CornerRadius="4" Padding="14,13" Margin="0,0,0,20"
                                 RenderTransformOrigin="0.5,0.5">
@@ -301,8 +290,6 @@
                             </Border.RenderTransform>
                             <Grid>
                                 <StackPanel>
-                                    <TextBlock Text="DATA WORKSPACE" Style="{StaticResource PanelEyebrow}"
-                                               Foreground="{StaticResource InkSoft}" />
                                     <TextBlock Text="数据与图表" FontFamily="{StaticResource SketchFont}"
                                                FontSize="21" FontWeight="Bold"
                                                Foreground="{StaticResource Ink}" />
@@ -423,7 +410,7 @@
                         <TextBox x:Name="ChartTitleBox" TextChanged="ChartTitleBox_TextChanged"
                                  AutomationProperties.Name="图表内标题"
                                  ToolTip="显示在图表画面上的大标题" />
-                        <TextBlock Text="排序" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="排序" Style="{StaticResource FieldLabel}" Margin="0,10,0,4" />
                         <ComboBox x:Name="SortCombo" SelectionChanged="SortCombo_SelectionChanged" AutomationProperties.Name="排序">
                             <ComboBoxItem Content="数量从多到少" IsSelected="True" />
                             <ComboBoxItem Content="数量从少到多" />
@@ -461,14 +448,14 @@
             </Border>
 
             <!-- center studio -->
-            <Border Grid.Column="2" Margin="10,16,10,16" Style="{StaticResource StudioCard}">
+            <Border Grid.Column="2" Margin="14,14,14,10" Style="{StaticResource StudioCard}">
                 <Grid>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="66" />
+                        <RowDefinition Height="56" />
                         <RowDefinition Height="*" />
                         <RowDefinition Height="40" />
                     </Grid.RowDefinitions>
-                    <Grid Grid.Row="0" Margin="22,0,20,0">
+                    <Grid Grid.Row="0" Margin="14,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
@@ -502,7 +489,7 @@
                     </Grid>
 
                 <Border Grid.Row="1" Style="{StaticResource PanelCard}" Background="{StaticResource PreviewBg}"
-                        Padding="0" ClipToBounds="True">
+                        Margin="12,0" ClipToBounds="True">
                     <Grid>
                         <Grid x:Name="ChartImageHost" Background="Transparent">
                             <Viewbox Stretch="Uniform" StretchDirection="Both">
@@ -562,7 +549,7 @@
                         <Grid x:Name="PasteGridOverlay" Visibility="Collapsed"
                               Background="{StaticResource PreviewBg}"
                               PreviewKeyDown="PasteGridOverlay_PreviewKeyDown">
-                            <Grid Margin="34,30,34,28">
+                            <Grid Margin="18,16,18,16">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
@@ -614,46 +601,44 @@
                                         </DataGrid.CellStyle>
                                     </DataGrid>
                                 </Border>
-                                <Grid Grid.Row="3" Margin="0,14,0,0">
+                                <WrapPanel Grid.Row="3" Margin="0,10,0,0" HorizontalAlignment="Right">
                                     <Button Style="{StaticResource SecondaryButton}" Content="从剪贴板读取"
                                             Click="PasteGridClipboard_Click" Height="38" MinHeight="38"
-                                            Padding="16,0" HorizontalAlignment="Left" />
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                            Padding="12,0" Margin="0,4,8,0" />
                                         <Button x:Name="CancelPasteGridButton" Style="{StaticResource GhostButton}"
                                                 Content="返回图表" Click="PasteGridCancel_Click"
-                                                Height="38" MinHeight="38" Padding="16,0" Margin="0,0,10,0"
+                                                Height="38" MinHeight="38" Padding="12,0" Margin="0,4,8,0"
                                                 Visibility="Collapsed" />
                                         <Button x:Name="GenerateChartButton" Style="{StaticResource PrimaryButton}"
                                                 Click="GenerateChart_Click"
-                                                IsEnabled="False" Height="38" MinHeight="38" Padding="22,0">
+                                                IsEnabled="False" Height="38" MinHeight="38" Padding="16,0" Margin="0,4,0,0">
                                             <TextBlock Text="生成图表"
                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                                         </Button>
-                                    </StackPanel>
-                                </Grid>
+                                </WrapPanel>
                             </Grid>
                         </Grid>
                     </Grid>
                 </Border>
 
-                    <Grid Grid.Row="2" Margin="22,0,20,0">
+                    <DockPanel Grid.Row="2" Margin="16,0">
+                        <TextBlock x:Name="LayoutStateText" DockPanel.Dock="Right" Text="布局：无数据" Style="{StaticResource CaptionText}"
+                                   VerticalAlignment="Center" Margin="10,0,0,0" />
                         <TextBlock x:Name="DragHintText" Text="" Style="{StaticResource CaptionText}"
-                                   VerticalAlignment="Center" />
-                        <TextBlock x:Name="LayoutStateText" Text="布局：无数据" Style="{StaticResource CaptionText}"
-                                   HorizontalAlignment="Right" VerticalAlignment="Center" />
-                    </Grid>
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
                 </Grid>
             </Border>
 
             <!-- right inspector: palette / style / export -->
-            <Border Grid.Column="3" Margin="0,16,16,16" Style="{StaticResource PanelCard}">
+            <Border x:Name="InspectorPane" Grid.Column="3" Margin="0,14,14,10" Style="{StaticResource PanelCard}">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="64" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
                     <Border Grid.Row="0" Style="{StaticResource SegmentContainer}"
-                            Margin="22,16,22,6" VerticalAlignment="Center">
+                            Margin="16,12,16,4" VerticalAlignment="Center">
                         <UniformGrid Columns="3">
                             <RadioButton x:Name="PaletteTab" GroupName="RightTabs" Style="{StaticResource SegmentRadio}"
                                          Content="配色" IsChecked="True" Checked="RightTab_Checked" />
@@ -665,48 +650,38 @@
                     </Border>
 
                     <ScrollViewer x:Name="PalettePage" Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                                  HorizontalScrollBarVisibility="Disabled" Padding="22,16,18,22">
-                        <StackPanel>
-                            <Grid Margin="0,2,0,16">
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="16,6,12,20">
+                            <Grid Margin="0,0,0,6">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="当前方案" FontSize="11.5" Foreground="{StaticResource Muted}"
-                                           VerticalAlignment="Center" />
-                                <ItemsControl x:Name="CurrentPaletteSwatches" Grid.Column="1" Margin="10,0,8,0"
-                                              VerticalAlignment="Center">
+                                <TextBlock x:Name="CurrentPaletteName" Style="{StaticResource SectionTitle}" Margin="0" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="CurrentPaletteMeta" Grid.Column="1" Margin="8,0,0,0" Style="{StaticResource CaptionText}" VerticalAlignment="Center" />
+                            </Grid>
+                                <ItemsControl x:Name="CurrentPaletteSwatches" Margin="0,2,0,4">
                                     <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                                        <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Width="14" Height="16" CornerRadius="3" Margin="0,0,2,0"
-                                                    Background="{Binding}" />
+                                            <Button Style="{StaticResource PaletteButton}" Height="32" Margin="0,0,4,0"
+                                                    Click="PaletteSwatch_Click" ToolTip="{Binding Description}" AutomationProperties.Name="{Binding Description}">
+                                                <Border CornerRadius="4" BorderThickness="1" BorderBrush="{StaticResource Hairline}" Background="{Binding Hex}" />
+                                            </Button>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <TextBlock x:Name="CurrentPaletteName" Grid.Column="2" FontSize="13"
-                                           FontWeight="Medium" VerticalAlignment="Center" />
-                                <TextBlock x:Name="CurrentPaletteMeta" Grid.Column="3" FontSize="11.5"
-                                           Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
-                            </Grid>
+                            <TextBlock Text="点击色块编辑调色盘" Style="{StaticResource CaptionText}" Margin="0,0,0,16" />
 
                             <TextBlock x:Name="RecommendTitle" Text="推荐配色" Style="{StaticResource SectionTitle}" Margin="0,0,0,4" />
                             <TextBlock x:Name="RecommendHint" Text="根据当前类别数量推荐" FontSize="11.5"
                                        Foreground="{StaticResource Muted}" Margin="0,0,0,8" />
-                            <ItemsControl x:Name="RecPalettes">
+                            <ItemsControl x:Name="RecPalettes" Margin="-4,0" ItemTemplate="{StaticResource PaletteCardTemplate}">
                                 <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                    <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <ContentControl Content="{Binding}"
-                                                        ContentTemplate="{StaticResource PaletteCardTemplate}" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
                             <TextBlock Text="标签配色" Style="{StaticResource SectionTitle}" Margin="0,16,0,8" />
@@ -748,24 +723,22 @@
                                 <ComboBox x:Name="GroupFilterCombo" Grid.Column="1" HorizontalAlignment="Right" AutomationProperties.Name="色系"
                                           MinWidth="150" SelectionChanged="GroupFilter_SelectionChanged" />
                             </Grid>
-                            <ItemsControl x:Name="GalleryPalettes" Margin="0,8,0,0">
+                            <ItemsControl x:Name="GalleryPalettes" Margin="-4,8,-4,0" ItemTemplate="{StaticResource PaletteCardTemplate}">
                                 <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                    <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <ContentControl Content="{Binding}"
-                                                        ContentTemplate="{StaticResource PaletteCardTemplate}" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </StackPanel>
                     </ScrollViewer>
 
                     <ScrollViewer x:Name="StylePage" Grid.Row="1" Visibility="Collapsed"
-                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                  Padding="22,16,18,22">
-                        <StackPanel>
+                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="16,6,12,20">
+                            <StackPanel.Resources>
+                                <Style TargetType="Slider" BasedOn="{StaticResource {x:Type Slider}}">
+                                    <Setter Property="Margin" Value="0,2,46,2" />
+                                </Style>
+                            </StackPanel.Resources>
                             <TextBlock Text="标题" Style="{StaticResource SectionTitle}" Margin="0,2,0,8" />
                             <TextBlock Text="图表标题" Style="{StaticResource FieldLabel}" />
                             <TextBox x:Name="TitleBox" TextChanged="TitleBox_TextChanged" />
@@ -879,9 +852,8 @@
                     </ScrollViewer>
 
                     <ScrollViewer x:Name="ExportPage" Grid.Row="1" Visibility="Collapsed"
-                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                  Padding="22,16,18,22">
-                        <StackPanel>
+                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="16,6,12,20">
                             <TextBlock Text="导出设置" Style="{StaticResource SectionTitle}" Margin="0,2,0,10" />
                             <TextBlock Text="图片格式" Style="{StaticResource FieldLabel}" />
                             <Border Style="{StaticResource SegmentContainer}">
@@ -967,17 +939,21 @@
         </Grid>
 
         <!-- floating status strip -->
-        <Grid Grid.Row="2" Margin="88,2,24,8">
+        <Grid Grid.Row="2" Margin="70,0,14,8">
             <Border Background="{StaticResource Paper}" CornerRadius="4" Padding="14,0"
                     BorderBrush="{StaticResource Ink}" BorderThickness="1">
-                <Grid Margin="0,9">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Grid Margin="0,3">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <DockPanel VerticalAlignment="Center">
                         <Ellipse x:Name="StatusDot" Width="6" Height="6" Fill="{StaticResource Accent}"
                                  VerticalAlignment="Center" />
                         <TextBlock x:Name="StatusText" Text="就绪" FontFamily="{StaticResource SketchFont}"
-                                   FontSize="12" Foreground="{StaticResource InkSoft}" Margin="8,0,0,0" />
-                    </StackPanel>
-                    <TextBlock x:Name="StatsText" Text="" FontFamily="{StaticResource SketchFont}"
+                                   FontSize="12" Foreground="{StaticResource InkSoft}" Margin="8,0,8,0" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <TextBlock x:Name="StatsText" Grid.Column="1" Text="" FontFamily="{StaticResource SketchFont}"
                                FontSize="12" Foreground="{StaticResource Graphite}"
                                HorizontalAlignment="Right" VerticalAlignment="Center" />
                 </Grid>

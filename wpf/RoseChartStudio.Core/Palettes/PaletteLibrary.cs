@@ -5,8 +5,7 @@ using RoseChartStudio.Core.Models;
 namespace RoseChartStudio.Core.Palettes;
 
 /// <summary>
-/// The built-in v2 palette library (16 palettes across 10 groups), ported from
-/// <c>rose/rosechart/palettes.py</c>.
+/// The built-in palette library contains 16 palettes across 10 groups.
 /// </summary>
 /// <remarks>
 /// <para>

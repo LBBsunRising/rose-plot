@@ -263,7 +263,6 @@ public partial class MainWindow : Window
         {
             Path.Combine(AppContext.BaseDirectory, "samples", "project_test_data.xlsx"),
             Path.Combine(AppContext.BaseDirectory, "examples", "project_test_data.xlsx"),
-            @"C:\Users\admin\Desktop\rose-new\rose\examples\project_test_data.xlsx",
         };
         return candidates.FirstOrDefault(File.Exists);
     }

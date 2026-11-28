@@ -121,7 +121,6 @@ wpf\test.ps1
 5. PDF 文字为矢量轮廓（不可选中/搜索），以保证中文不依赖字体且文件约 31KB。
 6. WPF 没有 Google 官方 Material UI；使用 MaterialDesignInXamlToolkit 的 Material 3 实现。若要求 React MUI 网页版，属于另一套技术栈（Tauri/Electron + Web），不在本次 WPF 迁移范围。
 7. 无暗色模式、无页面级动画；控件反馈存在但未录屏验证。
-8. 旧 Tkinter v2.1 应用保留在 `rose/`，可回退对照。
 
 ## 目录
 
@@ -129,7 +128,6 @@ wpf\test.ps1
 - `_qa/export/`：PNG/SVG/PDF 样例。
 - `_qa/perf/wpf_perf.json`：性能报告。
 - `_qa/test_runner.txt`：测试记录。
-- `rose/_qa/wpf_plan/`：迁移规划（旧 Python 版保留）。
 
 ## License
 

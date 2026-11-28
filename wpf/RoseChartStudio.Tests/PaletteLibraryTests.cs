@@ -5,10 +5,8 @@ using RoseChartStudio.Core.Palettes;
 namespace RoseChartStudio.Tests;
 
 /// <summary>
-/// Regression tests for the v2 palette library port.  The expected values in this file were
-/// produced by running <c>rose\rosechart\palettes.py</c> with the bundled Python 3.11
-/// (<c>rose\.venv\python.exe</c>), so a green run proves the C# port reproduces the Python
-/// behaviour (including its exact HSL / LAB / banker-rounding results).
+/// Regression fixtures recorded from the v2 palette library under Python 3.11,
+/// including HSL conversions, CIELAB calculations and rounding to even.
 /// </summary>
 public sealed class PaletteLibraryTests
 {

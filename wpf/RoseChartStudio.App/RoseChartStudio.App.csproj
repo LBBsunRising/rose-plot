@@ -31,6 +31,9 @@
   <ItemGroup>
     <Resource Include="Assets\icon.ico" />
     <Resource Include="Assets\icon_256.png" />
+    <Content Include="..\..\project_test_data.xlsx" Link="samples\project_test_data.xlsx"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
+             ExcludeFromSingleFile="true" />
   </ItemGroup>
 
 </Project>

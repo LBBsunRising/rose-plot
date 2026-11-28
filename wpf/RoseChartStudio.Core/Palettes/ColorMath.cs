@@ -3,8 +3,7 @@ using System.Text.RegularExpressions;
 namespace RoseChartStudio.Core.Palettes;
 
 /// <summary>
-/// Hex / RGB / HSL / WCAG / CIELAB colour utilities, ported 1:1 from
-/// <c>rose/rosechart/palettes.py</c> (which itself only uses the Python standard library).
+/// Hex, RGB and HSL conversions, WCAG contrast calculations and CIELAB colour differences.
 /// </summary>
 /// <remarks>
 /// Every public method returns upper-case <c>#RRGGBB</c> strings.  The arithmetic is

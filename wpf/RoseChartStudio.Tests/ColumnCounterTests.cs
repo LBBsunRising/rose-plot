@@ -156,7 +156,7 @@ public class ColumnCounterTests
     [Fact]
     public void Count_ExampleDatasetMatchesExpectedDistribution()
     {
-        // Mirrors rose/examples/project_test_data.xlsx: 24 rows, 软件开发 12 / MES改造 7 / 视觉改造 5.
+        // Matches the repository's project_test_data.xlsx (24 rows, 软件开发 12 / MES改造 7 / 视觉改造 5).
         var categories = new List<string>();
         categories.AddRange(Enumerable.Repeat("软件开发", 12));
         categories.AddRange(Enumerable.Repeat("MES改造", 7));

@@ -6,12 +6,11 @@ namespace RoseChartStudio.Core.Services;
 
 /// <summary>
 /// Detects the category ("开发类别", "项目类别", ...) and status ("状态", "进展", ...) columns
-/// of a sheet. The keyword lists, their priority order and the fallback strategy are ported
-/// verbatim from <c>rose/rosechart/data.py</c> (<c>detect_columns</c>).
+/// of a sheet using the keyword priorities below.
 /// </summary>
 public static class ColumnDetector
 {
-    /// <summary>Category-column keywords, highest priority first (matches data.py order).</summary>
+    /// <summary>Category-column keywords, highest priority first.</summary>
     public static IReadOnlyList<string> CategoryKeywords { get; } = Array.AsReadOnly(new[]
     {
         "开发类别",
@@ -25,7 +24,7 @@ public static class ColumnDetector
         "产品",
     });
 
-    /// <summary>Status-column keywords, highest priority first (matches data.py order).</summary>
+    /// <summary>Status-column keywords, highest priority first.</summary>
     public static IReadOnlyList<string> StatusKeywords { get; } = Array.AsReadOnly(new[]
     {
         "状态",

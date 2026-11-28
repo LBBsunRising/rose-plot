@@ -83,7 +83,7 @@ dotnet build .\RoseChartStudio.PerfHarness\RoseChartStudio.PerfHarness.csproj -c
 
 - `printwindow_shot.py`：从 hwnd 抓取窗口客户区（包括被遮挡窗口），即截图的采集方式；可在任意机器上复现。
 - 正式证据在 `_qa/shots/final/`；`contact_sheet.png` 为 6 个关键状态的并排总览。
-- 旧 Python 应用的 UI/性能证据在 `rose/_qa/`，两套并行保留，便于回退对照。
+
 ## Excel 临时目录回归（2026-10-23）
 
 - 现象：打开 Excel 时 `Access to the path '...\AppData\Local\Temp\tmp*.tmp' is denied`。

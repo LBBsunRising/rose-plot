@@ -7,18 +7,14 @@ using RoseChartStudio.Core.Models;
 namespace RoseChartStudio.Core.Services;
 
 /// <summary>
-/// Counts the distinct values of one sheet column.
-/// This mirrors the legacy Python implementation (<c>rose/rosechart/data.py</c>,
-/// <c>value_counts</c> with the default <c>count_desc</c> sort):
-/// values are trimmed, empty/whitespace-only cells are skipped, the result is sorted by
-/// count descending and then by value name ascending (Unicode code point order, which is
-/// how Python sorts strings).
+/// Counts distinct nonempty values after trimming whitespace. Results are sorted by
+/// descending count, with ties sorted by value in Unicode code point order.
 /// </summary>
 public static class ColumnCounter
 {
     /// <summary>
     /// Counts the non-empty values of <paramref name="columnHeader"/>.
-    /// The header is matched through <see cref="SheetTable.IndexOf"/> (case-insensitive).
+    /// <see cref="SheetTable.IndexOf"/> prefers an exact header match.
     /// </summary>
     /// <param name="table">Sheet content to inspect.</param>
     /// <param name="columnHeader">Header of the column to count.</param>

@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-一个把 Excel 数据变成**南丁格尔玫瑰图**的桌面应用。当前主线是 **.NET 10 + WPF** 的 RoseChart Studio，旧版 Python/Tkinter 应用保留在 `rose/` 目录。
+RoseChart Studio 是基于 **.NET 10 和 WPF** 的 Windows 桌面应用，可以把 Excel 数据绘制成**南丁格尔玫瑰图**。
 
 > **生成说明**：本项目由 **DeepSeek v4.1flash 1017** 通过 **DSH vibe coding** 生成。
 
@@ -27,14 +27,9 @@
 
 ## 目录
 
-```text
-rose/    旧版 Python/Tkinter 玫瑰图应用（保留对照）
-wpf/     WPF/.NET 10 主线应用、测试、性能与 QA 证据
-```
-
 - WPF 说明：[wpf/README.md](wpf/README.md)
 - QA 截图与证据：[wpf/_qa/README.md](wpf/_qa/README.md)
-- 示例数据：`project_test_data.xlsx`
+- 示例工作簿会在构建和发布时复制到程序的 `samples/` 目录。[查看示例数据](project_test_data.xlsx)
 
 ## 构建与运行
 
@@ -58,22 +53,12 @@ wpf\RoseChartStudio.App\bin\Release\net10.0-windows\RoseChartStudio.exe
 wpf\test.ps1
 ```
 
-## 旧版 Python 应用
-
-```powershell
-cd rose
-python -m venv .venv
-.\.venv\Scripts\pip install -r requirements.txt
-python app.py
-```
-
 ## 已知限制
 
 - 当前统计方式仅支持按行数计数（数值求和等聚合尚未实现）；
 - 仅支持 `.xlsx/.xlsm`，不支持旧 `.xls`；
 - PDF 中文字为矢量轮廓，不能选中/搜索；
-- 打包发布（self-contained 单文件 exe）尚未作为正式流程；
-- 旧版 Python 代码保留但不再是主线。
+- 打包发布（self-contained 单文件 exe）尚未作为正式流程。
 
 ## 开发验证
 

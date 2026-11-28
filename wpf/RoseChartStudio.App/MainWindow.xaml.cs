@@ -2276,7 +2276,7 @@ public partial class MainWindow : Window
             }
             else if (e.Key == Key.E)
             {
-                ExportTab.IsChecked = true;
+                SelectRightTab("export");
                 e.Handled = true;
             }
             else if (e.Key == Key.V && e.KeyboardDevice.Modifiers.HasFlag(ModifierKeys.Shift))
